@@ -1,6 +1,6 @@
 # dirtgen
 
-> Generate realistic cursed datasets that look like a client emailed them to you on a Friday at 4:58 PM.
+### Generate realistic cursed datasets that look like a client emailed them.
 
 Zero dependencies. Zero APIs. 100% deterministic with `--seed`. Optional ground-truth `--manifest` so you can actually *score* your data-cleaning pipeline.
 
