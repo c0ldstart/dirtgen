@@ -1,88 +1,152 @@
-# dirtgen
+# Dirtgen
 
-### Generate realistic cursed datasets that look like a client emailed them.
+**Generate dirty data. Build better pipelines.**
 
-Zero dependencies. Zero APIs. 100% deterministic with `--seed`. Optional ground-truth `--manifest` so you can actually *score* your data-cleaning pipeline.
+Dirtgen is a lightweight Python CLI that generates realistically messy datasets to test data parsers, cleaning tools, and data pipelines.
 
-## Why?
+## Why Dirtgen?
 
-Clean faker data tests the happy path. Real spreadsheets have trailing non-breaking spaces, `09/04/26` mixed with `2026-04-09`, Excel-stripped leading zeros, Cyrillic homoglyphs hiding in IDs, and one stray newline inside a quoted field that ruins your afternoon.
+Real-world data is rarely clean. It contains missing values, inconsistent dates, duplicate rows, invisible characters, broken formatting, and unexpected numbers.
 
-## Install
+Dirtgen lets you simulate these problems before they break your production pipeline.
 
-Requires Python 3.10+. No third-party packages required.
+## Features
+
+- Generate realistic customer, invoice, and e-commerce datasets.
+- Corrupt your existing datasets.
+- Export CSV, TSV, and JSONL files.
+- Choose from five levels of data corruption.
+- Reproduce datasets using deterministic seeds.
+- Preview changes before exporting.
+- Generate a manifest of applied mutations.
+- Zero third-party runtime dependencies.
+
+## Installation
+
+Requires Python 3.10 or higher.
 
 ```bash
-# Run locally from source
+git clone https://github.com/c0ldstart/dirtgen.git
+cd dirtgen
 pip install -e .
-
-# Or run directly with no install
-PYTHONPATH=src python3 -m dirtgen --preview
 ```
 
 ## Quick Start
 
+Generate a messy customer dataset:
+
 ```bash
-# Generate 1,000 cursed customer rows reproducibly
-dirtgen --preset customers --rows 1000 --chaos 3 --seed 42 -o dirty.csv
-
-# Torture your own clean CSV, TSV, or JSONL file
-dirtgen --in clean.csv --chaos 4 --only dates,unicode -o cursed.csv
-
-# Emit a ground-truth manifest recording every exact mutation
-dirtgen --preset invoices --rows 500 --chaos 3 --manifest report.json -o invoices.csv
-
-# Show a visible before -> after diff (reveals <ZWSP>, <NBSP>, \r, \n)
-dirtgen --preset customers --rows 10 --chaos 5 --seed 42 --preview
-
-# List presets, corruptors, and chaos levels
-dirtgen --list
+dirtgen --preset customers --rows 1000 --chaos 3 -o dirty.csv
 ```
+
+Corrupt an existing dataset:
+
+```bash
+dirtgen --in clean.csv --chaos 4 -o dirty.csv
+```
+
+Generate reproducible data:
+
+```bash
+dirtgen --preset invoices --rows 500 --seed 42 -o invoices.csv
+```
+
+Preview mutations:
+
+```bash
+dirtgen --preset customers --chaos 5 --preview
+```
+
+## What Does Dirty Data Look Like?
+
+| Clean value | Corrupted value |
+|---|---|
+| `00412` | `412` |
+| `2026-04-09` | `09/04/26` |
+| `1500.50` | `₹1,500.50` |
+| `Café` | `CafÃ©` |
+| `Active` | `N/A` |
+
+Dirtgen simulates the annoying data problems that clean test datasets often miss.
 
 ## Chaos Levels
 
-| Level | Label | What Breaks |
+| Level | Name | Description |
 |---|---|---|
-| `1` | `intern` | Inconsistent casing, trailing spaces, fake nulls (`N/A`, `null`, `-`) |
-| `2` | `spreadsheet` | Mixed date formats, Excel serial dates, currency strings, stripped leading zeros, blank rows |
-| `3` | `legacy-export` | Zero-width spaces (`\u200b`), NBSP (`\u00a0`), Excel formulas, mojibake, near-duplicate rows, UTF-8 BOM |
-| `4` | `mojibake` | Cyrillic homoglyphs, impossible dates (`2026-02-30`), unbalanced quotes, double-encoded UTF-8, mixed CRLF/LF |
-| `5` | `hostile` | Ragged column counts, dropped/extra columns, right-shifted cells |
+| 1 | Intern | Basic formatting issues |
+| 2 | Spreadsheet | Mixed numbers, dates, and whitespace |
+| 3 | Legacy Export | Invisible characters and duplicate rows |
+| 4 | Mojibake | Encoding issues and malformed values |
+| 5 | Hostile | Missing, extra, and shifted columns |
 
-## Python API
+Higher levels generally introduce more frequent and disruptive corruption.
 
-```python
-from dirtgen import corrupt_rows, generate
+## Mutation Manifest
 
-# Preset mode
-result = generate("invoices", rows=200, chaos=4, seed=42)
-manifest = result.build_manifest()
-
-# Bring your own data
-custom = corrupt_rows(
-    headers=["id", "name", "joined"],
-    rows=[["00412", "Priya Nair", "2026-04-09"]],
-    chaos=3,
-    seed=42,
-    only=["dates", "unicode"],
-    rate=1.0,
-)
-```
-
-## Architecture
-
-- `src/dirtgen/corruptors/` — pure, composable mutation functions (no I/O)
-- `src/dirtgen/presets/` — offline clean schema generators (`customers`, `invoices`, `ecommerce`)
-- `src/dirtgen/engine.py` — deterministic RNG pipeline + ground-truth mutation recorder
-- `src/dirtgen/io.py` — CSV/TSV/JSONL readers & writers with BOM and mixed line-ending support
-- `src/dirtgen/cli.py` — thin `argparse` frontend
-
-## Tests
+Generate a JSON report containing the mutations applied to your dataset:
 
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+dirtgen --preset customers --rows 100 --seed 42 --manifest report.json -o dirty.csv
 ```
+
+The manifest records mutation types, original values, corrupted values, and row references.
+
+## Available Options
+
+| Option | Purpose |
+|---|---|
+| `--preset` | Choose a built-in dataset |
+| `--in` | Import an existing dataset |
+| `--rows` | Number of generated rows |
+| `--chaos` | Corruption level from 1 to 5 |
+| `--seed` | Reproduce a generation run |
+| `--only` | Select specific corruptors |
+| `--rate` | Control cell mutation probability |
+| `--format` | Select output format |
+| `--manifest` | Export a mutation report |
+| `--preview` | Preview mutations |
+| `--list` | List available options |
+| `-o` | Output file path |
+
+## Python Usage
+
+Dirtgen can also be used directly in Python projects.
+
+```python
+from dirtgen import generate
+
+result = generate(
+    preset="customers",
+    rows=100,
+    chaos=3,
+    seed=42
+)
+
+print(result.rows)
+```
+
+## Who Is It For?
+
+- Data engineers testing ETL pipelines
+- Developers building data parsers
+- QA engineers testing edge cases
+- ML engineers validating datasets
+
+## Testing
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Contributing
+
+Contributions, bug reports, and new corruption ideas are welcome.
+See [CONTRIBUTING](CONTRIBUTING.md)
 
 ## License
 
-MIT
+Released under the [MIT License](LICENSE).
+
+---
+
+*Because production data never looks like your test data.*
