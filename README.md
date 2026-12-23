@@ -1,6 +1,6 @@
 # Dirtgen
 
-**Generate dirty data. Build better pipelines.**
+### Generate dirty data. Build better pipelines.
 
 Dirtgen is a lightweight Python CLI that generates realistically messy datasets to test data parsers, cleaning tools, and data pipelines.
 
