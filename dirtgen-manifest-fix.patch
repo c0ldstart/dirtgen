@@ -1,0 +1,158 @@
+diff --git a/src/dirtgen/engine.py b/src/dirtgen/engine.py
+--- a/src/dirtgen/engine.py
++++ b/src/dirtgen/engine.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ from collections.abc import Iterable
++from dataclasses import replace
+ 
+ from dirtgen.corruptors import ALL_CORRUPTOR_NAMES, CELL_CORRUPTORS, structural
+ from dirtgen.models import CorruptionResult, MutationRecord
+@@ -97,7 +98,15 @@
+         mutated_rows.append(new_row)
+ 
+     if "structural" in enabled:
+-        mutated_rows = structural.apply_structural(headers, mutated_rows, chaos, rng, mutations)
++        structural_mutations: list[MutationRecord] = []
++        mutated_rows, row_positions = structural.apply_structural(
++            headers, mutated_rows, chaos, rng, structural_mutations
++        )
++        # Cell mutations were recorded before structural rows were inserted.
++        mutations = [
++            replace(m, row_index=row_positions[m.row_index]) for m in mutations
++        ]
++        mutations.extend(structural_mutations)
+ 
+     add_bom = chaos >= 3 and "encoding" in enabled and rng.chance(0.5)
+     mixed_eol = chaos >= 4 and "encoding" in enabled
+diff --git a/src/dirtgen/corruptors/structural.py b/src/dirtgen/corruptors/structural.py
+--- a/src/dirtgen/corruptors/structural.py
++++ b/src/dirtgen/corruptors/structural.py
+@@ -12,15 +12,18 @@
+     level: int,
+     rng: DeterministicRNG,
+     mutations: list[MutationRecord],
+-) -> list[list[str]]:
+-    """Inject row-level structural failures and record them in mutations."""
++) -> tuple[list[list[str]], list[int]]:
++    """Inject structural failures and return rows plus their source-to-output mapping."""
+     if level < 2 or not rows:
+-        return rows
++        return rows, list(range(len(rows)))
+ 
+     output: list[list[str]] = []
++    row_positions: list[int] = []
+     num_cols = len(headers)
+ 
+-    for row_idx, row in enumerate(rows):
++    for row in rows:
++        source_position = len(output)
++        row_positions.append(source_position)
+         current = list(row)
+ 
+         # Level 5: ragged column counts or shifted cells
+@@ -88,7 +91,7 @@
+                     corruptor="structural",
+                     rule="near_duplicate_row",
+                     level=level,
+-                    original=f"<duplicate of row {row_idx}>",
++                    original=f"<duplicate of row {source_position}>",
+                     mutated=dup[col_i],
+                 )
+             )
+@@ -109,4 +112,4 @@
+                 )
+             )
+ 
+-    return output
++    return output, row_positions
+diff --git a/src/dirtgen/models.py b/src/dirtgen/models.py
+--- a/src/dirtgen/models.py
++++ b/src/dirtgen/models.py
+@@ -8,7 +8,10 @@
+ 
+ @dataclass(frozen=True)
+ class MutationRecord:
+-    """A single ground-truth record of an injected corruption."""
++    """An injected corruption, with a zero-based row index in the output.
++
++    Cell events describe values before subsequent structural edits to that row.
++    """
+ 
+     row_index: int
+     column: str
+diff --git a/tests/test_manifest.py b/tests/test_manifest.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_manifest.py
+@@ -0,0 +1,56 @@
++"""Regression tests for manifest row references."""
++
++from __future__ import annotations
++
++import unittest
++
++from dirtgen import generate
++
++
++class TestManifestRows(unittest.TestCase):
++    def test_cell_mutations_reference_output_rows_after_insertions(self) -> None:
++        result = generate("customers", rows=100, chaos=3, seed=42)
++        manifest = result.build_manifest()
++        rules = {m["rule"] for m in manifest["mutations"]}
++        self.assertIn("blank_row", rules)
++        self.assertIn("near_duplicate_row", rules)
++
++        for mutation in manifest["mutations"]:
++            if mutation["corruptor"] == "structural":
++                continue
++            with self.subTest(row=mutation["row"], column=mutation["column"]):
++                column = result.headers.index(mutation["column"])
++                self.assertEqual(
++                    result.rows[mutation["row"]][column], mutation["mutated"]
++                )
++
++    def test_duplicate_source_references_output_row(self) -> None:
++        result = generate("customers", rows=100, chaos=3, seed=42)
++        duplicates = [
++            m for m in result.build_manifest()["mutations"]
++            if m["rule"] == "near_duplicate_row"
++        ]
++        self.assertTrue(duplicates)
++        for mutation in duplicates:
++            with self.subTest(row=mutation["row"]):
++                self.assertEqual(
++                    mutation["original"],
++                    f"<duplicate of row {mutation['row'] - 1}>",
++                )
++
++    def test_cell_only_mutations_keep_their_row_indices(self) -> None:
++        result = generate(
++            "customers", rows=20, chaos=3, seed=42,
++            only=["whitespace"], rate=1.0,
++        )
++        self.assertEqual(len(result.rows), 20)
++        self.assertTrue(result.mutations)
++        for mutation in result.mutations:
++            column = result.headers.index(mutation.column)
++            self.assertEqual(
++                result.rows[mutation.row_index][column], mutation.mutated
++            )
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -38,6 +38,9 @@
+ # List presets, corruptors, and chaos levels
+ dirtgen --list
+ ```
++
++Manifest `row` indices are zero-based positions in the output dataset (excluding headers).
++Cell mutations describe the changes applied before any row-level structural edits, so a later shifted or dropped cell can differ from its recorded intermediate value.
+ 
+ ## Chaos Levels
+ 
