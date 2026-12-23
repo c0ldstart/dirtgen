@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dirtgen"
+version = "0.1.0"
+description = "Generate realistic cursed datasets that look like a client emailed them to you on a Friday at 4:58 PM."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+authors = [{ name = "autisticengg" }]
+keywords = ["data", "testing", "csv", "json", "fuzzing", "chaos", "qa", "synthetic-data"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+dirtgen = "dirtgen.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
