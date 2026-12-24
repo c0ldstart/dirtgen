@@ -44,7 +44,11 @@ class CorruptionResult:
     add_bom: bool = False
     mixed_line_endings: bool = False
 
-    def build_manifest(self) -> dict[str, Any]:
+    def build_manifest(self, *, fmt: str = "csv") -> dict[str, Any]:
+        """Describe mutations and file flags for the selected output format."""
+        if fmt not in ("csv", "tsv", "jsonl"):
+            raise ValueError(f"Unknown output format: {fmt}")
+        delimited = fmt in ("csv", "tsv")
         counts_by_corruptor: dict[str, int] = {}
         counts_by_rule: dict[str, int] = {}
         for m in self.mutations:
@@ -59,10 +63,11 @@ class CorruptionResult:
             "headers": self.headers,
             "clean_row_count": len(self.clean_rows),
             "output_row_count": len(self.rows),
+            "output_format": fmt,
             "total_mutations": len(self.mutations),
             "file_flags": {
-                "utf8_bom": self.add_bom,
-                "mixed_line_endings": self.mixed_line_endings,
+                "utf8_bom": delimited and self.add_bom,
+                "mixed_line_endings": delimited and self.mixed_line_endings and bool(self.rows),
             },
             "summary": {
                 "by_corruptor": dict(sorted(counts_by_corruptor.items())),

@@ -63,8 +63,8 @@ dirtgen --preset customers --chaos 5 --preview
 |---|---|
 | `00412` | `412` |
 | `2026-04-09` | `09/04/26` |
-| `1500.50` | `₹1,500.50` |
-| `Café` | `CafÃ©` |
+| `1500.50` | `?1,500.50` |
+| `Caf�` | `CafAc` |
 | `Active` | `N/A` |
 
 Dirtgen simulates the annoying data problems that clean test datasets often miss.
@@ -94,6 +94,12 @@ Row references are zero-based indices into the output data, excluding the header
 Cell mutations describe the cell-corruption step; later structural changes can
 move or remove those values. Near-duplicate records refer to the source row
 index in their `original` field.
+
+The manifest includes `output_format` and file flags for that format. CSV and
+TSV can include a UTF-8 BOM and mixed record endings; JSONL uses UTF-8 without
+a BOM and LF endings. JSONL omits missing trailing fields, preserves empty
+strings, and uses available `_extra_N` keys for extra cells. In Python, pass
+the intended format to `result.build_manifest(fmt="jsonl")` (defaults to CSV).
 
 ## Available Options
 
