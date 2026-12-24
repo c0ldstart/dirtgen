@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from dirtgen.models import MutationRecord
 from dirtgen.rng import DeterministicRNG
 
@@ -19,12 +21,15 @@ def apply_structural(
 
     output: list[list[str]] = []
     num_cols = len(headers)
+    cell_record_count = len(mutations)
+    output_indices: list[int] = []
 
     for row_idx, row in enumerate(rows):
+        output_indices.append(len(output))
         current = list(row)
 
         # Level 5: ragged column counts or shifted cells
-        if level >= 5 and rng.chance(0.08) and num_cols >= 3:
+        if level >= 5 and rng.chance(0.08) and num_cols >= 3 and current:
             mode = rng.choice(["truncate_col", "extra_col", "shift_right"])
             if mode == "truncate_col":
                 dropped = current.pop()
@@ -69,7 +74,7 @@ def apply_structural(
         output.append(current)
 
         # Level 3+: near-duplicate rows (same entity, subtle trailing noise)
-        if level >= 3 and rng.chance(0.06):
+        if level >= 3 and rng.chance(0.06) and row:
             dup = list(row)
             col_i = rng.randrange(0, len(dup))
             orig = dup[col_i]
@@ -109,4 +114,8 @@ def apply_structural(
                 )
             )
 
+    # Cell mutations were recorded against input indices before rows were inserted.
+    for i in range(cell_record_count):
+        mutation = mutations[i]
+        mutations[i] = replace(mutation, row_index=output_indices[mutation.row_index])
     return output
