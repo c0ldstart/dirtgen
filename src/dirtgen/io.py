@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io as stdlib_io
 import json
+from itertools import chain
 from pathlib import Path
 
 from dirtgen.models import CorruptionResult
@@ -44,41 +45,38 @@ def read_table(path: str | Path) -> tuple[list[str], list[list[str]]]:
 def render_delimited(result: CorruptionResult, delimiter: str = ",") -> str:
     """Serialize CorruptionResult to CSV/TSV string with optional BOM and mixed EOLs."""
     buf = stdlib_io.StringIO()
-    writer = csv.writer(buf, delimiter=delimiter, lineterminator="\n")
-    writer.writerow(result.headers)
-    writer.writerows(result.rows)
-    text = buf.getvalue()
-
-    if result.mixed_line_endings:
-        lines = text.split("\n")
-        rebuilt: list[str] = []
-        for idx, line in enumerate(lines[:-1]):
-            rebuilt.append(line + ("\r\n" if idx % 2 == 0 else "\n"))
-        text = "".join(rebuilt) + lines[-1]
-
-    if result.add_bom:
-        text = "\ufeff" + text
-
-    return text
+    # Quote both CR and LF in cells, and change only record separators.
+    writer = csv.writer(buf, delimiter=delimiter, lineterminator="\r\n")
+    chunks = ["\ufeff"] if result.add_bom else []
+    for idx, row in enumerate(chain([result.headers], result.rows)):
+        buf.seek(0)
+        buf.truncate(0)
+        writer.writerow(row)
+        ending = "\r\n" if result.mixed_line_endings and idx % 2 == 0 else "\n"
+        chunks.append(buf.getvalue()[:-2] + ending)
+    return "".join(chunks)
 
 
 def render_jsonl(result: CorruptionResult) -> str:
     """Serialize CorruptionResult as JSON Lines."""
     lines: list[str] = []
     headers = result.headers
+    reserved = set(headers)
     for row in result.rows:
-        obj: dict[str, str] = {}
-        for i, h in enumerate(headers):
-            obj[h] = row[i] if i < len(row) else ""
+        obj = dict(zip(headers, row))
         if len(row) > len(headers):
-            for extra_i in range(len(headers), len(row)):
-                obj[f"_extra_{extra_i - len(headers) + 1}"] = row[extra_i]
+            extra_i = 1
+            for value in row[len(headers):]:
+                while f"_extra_{extra_i}" in reserved:
+                    extra_i += 1
+                obj[f"_extra_{extra_i}"] = value
+                extra_i += 1
         lines.append(json.dumps(obj, ensure_ascii=False))
     return "\n".join(lines) + ("\n" if lines else "")
 
 
-def write_output(result: CorruptionResult, path: str | Path | None, fmt: str = "csv") -> str:
-    """Write output to disk (or return string when path is None)."""
+def resolve_output_format(path: str | Path | None, fmt: str = "auto") -> str:
+    """Resolve the format used by both the exporter and its manifest."""
     chosen_fmt = fmt.lower()
     if chosen_fmt == "auto" and path is not None:
         suffix = Path(path).suffix.lower()
@@ -88,6 +86,16 @@ def write_output(result: CorruptionResult, path: str | Path | None, fmt: str = "
             chosen_fmt = "tsv"
         else:
             chosen_fmt = "csv"
+    if chosen_fmt == "auto":
+        return "csv"
+    if chosen_fmt not in ("csv", "tsv", "jsonl"):
+        raise ValueError(f"Unknown output format: {fmt}")
+    return chosen_fmt
+
+
+def write_output(result: CorruptionResult, path: str | Path | None, fmt: str = "csv") -> str:
+    """Write output to disk (or return string when path is None)."""
+    chosen_fmt = resolve_output_format(path, fmt)
 
     if chosen_fmt == "jsonl":
         payload = render_jsonl(result)
@@ -104,11 +112,11 @@ def write_output(result: CorruptionResult, path: str | Path | None, fmt: str = "
     return payload
 
 
-def write_manifest(result: CorruptionResult, path: str | Path) -> None:
+def write_manifest(result: CorruptionResult, path: str | Path, *, fmt: str = "csv") -> None:
     """Write ground-truth mutation manifest JSON."""
     manifest_path = Path(path)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
-        json.dumps(result.build_manifest(), indent=2, ensure_ascii=False) + "\n",
+        json.dumps(result.build_manifest(fmt=fmt), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
