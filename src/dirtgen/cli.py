@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from dirtgen.engine import CHAOS_LABELS, available_corruptors, corrupt_rows, generate
-from dirtgen.io import read_table, write_manifest, write_output
+from dirtgen.io import read_table, resolve_output_format, write_manifest, write_output
 from dirtgen.models import CorruptionResult
 from dirtgen.presets import available_presets
 
@@ -173,16 +173,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"dirtgen: error: {exc}", file=sys.stderr)
         return 2
 
+    output_format = resolve_output_format(args.output_path, args.fmt)
     if args.manifest:
-        write_manifest(result, args.manifest)
+        write_manifest(result, args.manifest, fmt=output_format)
 
     if args.preview:
         print(_render_preview(result))
         if args.output_path:
-            write_output(result, args.output_path, fmt=args.fmt)
+            write_output(result, args.output_path, fmt=output_format)
         return 0
 
-    payload = write_output(result, args.output_path, fmt=args.fmt)
+    payload = write_output(result, args.output_path, fmt=output_format)
     if args.output_path is None:
         sys.stdout.write(payload)
     else:
