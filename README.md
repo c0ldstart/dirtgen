@@ -90,6 +90,10 @@ dirtgen --preset customers --rows 100 --seed 42 --manifest report.json -o dirty.
 ```
 
 The manifest records mutation types, original values, corrupted values, and row references.
+Row references are zero-based indices into the output data, excluding the header.
+Cell mutations describe the cell-corruption step; later structural changes can
+move or remove those values. Near-duplicate records refer to the source row
+index in their `original` field.
 
 ## Available Options
 
