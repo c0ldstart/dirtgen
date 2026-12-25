@@ -24,6 +24,7 @@ Contributions are welcome! Help improve Dirtgen by fixing bugs, adding corruptio
 - Preserve deterministic behavior when using seeds.
 - Add tests for new features and bug fixes.
 - Update documentation when necessary.
+- Use synthetic data in examples and tests. Never commit credentials, real datasets, or mutation reports; review staged files before committing (`git diff --cached --stat`).
 
 ## Running Tests
 

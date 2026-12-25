@@ -156,6 +156,17 @@ rejects conflicting paths, including aliases to the same existing file, before
 writing anything. File read and write errors are reported with exit code `2`.
 Existing output and manifest files at distinct paths can still be overwritten.
 
+### Privacy and security
+
+For imported or custom-schema data, previews and mutation manifests redact
+original and mutated values by default. Use `--include-values` when you need
+the unredacted ground truth, or `--redact-values` to redact preset runs too.
+The output dataset itself is unchanged and may still contain sensitive data.
+Keep local datasets, credentials, schemas and reports out of Git. See
+[SECURITY.md](SECURITY.md) for more details.
+JSON files are ignored by default; only explicitly stage reviewed synthetic
+examples if they belong in the repository.
+
 ## Available Options
 
 | Option | Purpose |
@@ -172,6 +183,8 @@ Existing output and manifest files at distinct paths can still be overwritten.
 | `--format` | Select output format |
 | `--manifest` | Export a mutation report |
 | `--preview` | Preview mutations |
+| `--redact-values` | Hide cell values in previews and manifests |
+| `--include-values` | Explicitly include cell values in previews and manifests |
 | `--list` | List available options |
 | `-o` | Output file path |
 

@@ -18,15 +18,15 @@ class MutationRecord:
     original: str
     mutated: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, redact_values: bool = False) -> dict[str, Any]:
         return {
             "row": self.row_index,
             "column": self.column,
             "corruptor": self.corruptor,
             "rule": self.rule,
             "level": self.level,
-            "original": self.original,
-            "mutated": self.mutated,
+            "original": "[REDACTED]" if redact_values else self.original,
+            "mutated": "[REDACTED]" if redact_values else self.mutated,
         }
 
 
@@ -45,7 +45,7 @@ class CorruptionResult:
     mixed_line_endings: bool = False
     column_rules: dict | None = None
 
-    def build_manifest(self, *, fmt: str = "csv") -> dict[str, Any]:
+    def build_manifest(self, *, fmt: str = "csv", redact_values: bool = False) -> dict[str, Any]:
         """Describe mutations and file flags for the selected output format."""
         if fmt not in ("csv", "tsv", "jsonl"):
             raise ValueError(f"Unknown output format: {fmt}")
@@ -66,6 +66,7 @@ class CorruptionResult:
             "clean_row_count": len(self.clean_rows),
             "output_row_count": len(self.rows),
             "output_format": fmt,
+            "values_redacted": redact_values,
             "total_mutations": len(self.mutations),
             "file_flags": {
                 "utf8_bom": delimited and self.add_bom,
@@ -75,5 +76,5 @@ class CorruptionResult:
                 "by_corruptor": dict(sorted(counts_by_corruptor.items())),
                 "by_rule": dict(sorted(counts_by_rule.items())),
             },
-            "mutations": [m.to_dict() for m in self.mutations],
+            "mutations": [m.to_dict(redact_values=redact_values) for m in self.mutations],
         }

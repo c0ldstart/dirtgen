@@ -31,7 +31,7 @@ def _escape_visible(text: str) -> str:
     return out
 
 
-def _render_preview(result: CorruptionResult, limit: int = 8) -> str:
+def _render_preview(result: CorruptionResult, limit: int = 8, *, redact_values: bool = False) -> str:
     label = CHAOS_LABELS[result.chaos_level]
     lines = [
         f"dirtgen preview | chaos={result.chaos_level} ({label}) | "
@@ -44,10 +44,11 @@ def _render_preview(result: CorruptionResult, limit: int = 8) -> str:
         return "\n".join(lines)
 
     for m in shown:
-        orig = _escape_visible(m.original)
-        mut = _escape_visible(m.mutated)
+        orig = "[REDACTED]" if redact_values else _escape_visible(m.original)
+        mut = "[REDACTED]" if redact_values else _escape_visible(m.mutated)
+        column = repr(m.column)
         lines.append(
-            f"  row {m.row_index:>3} | {m.column:<14} | {m.rule:<22} | "
+            f"  row {m.row_index:>3} | {column:<14} | {m.rule:<22} | "
             f"{orig!r} -> {mut!r}"
         )
     if len(result.mutations) > limit:
@@ -131,6 +132,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print a readable before -> after diff of mutations instead of raw output.",
     )
+    privacy = parser.add_mutually_exclusive_group()
+    privacy.add_argument('--redact-values', dest='redact_values', action='store_true',
+                         help='Hide original and mutated cell values in previews and manifests.')
+    privacy.add_argument('--include-values', dest='redact_values', action='store_false',
+                         help='Include cell values in previews and manifests; use only with shareable data.')
+    parser.set_defaults(redact_values=None)
     parser.add_argument(
         "--list",
         action="store_true",
@@ -176,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     only = [s.strip() for s in args.only.split(",")] if args.only is not None else None
+    redact_values = args.redact_values if args.redact_values is not None else bool(args.input_path or args.schema)
 
     try:
         _validate_paths(args.input_path, args.output_path, args.manifest, args.schema, args.profile)
@@ -209,13 +217,13 @@ def main(argv: list[str] | None = None) -> int:
         if not args.preview or args.output_path:
             payload = write_output(result, args.output_path, fmt=output_format)
         if args.manifest:
-            write_manifest(result, args.manifest, fmt=output_format)
+            write_manifest(result, args.manifest, fmt=output_format, redact_values=redact_values)
     except (OSError, ValueError) as exc:
         print(f"dirtgen: error: {exc}", file=sys.stderr)
         return 2
 
     if args.preview:
-        print(_render_preview(result))
+        print(_render_preview(result, redact_values=redact_values))
         return 0
 
     if args.output_path is None:

@@ -123,11 +123,11 @@ def write_output(result: CorruptionResult, path: str | Path | None, fmt: str = "
     return payload
 
 
-def write_manifest(result: CorruptionResult, path: str | Path, *, fmt: str = "csv") -> None:
+def write_manifest(result: CorruptionResult, path: str | Path, *, fmt: str = "csv", redact_values: bool = False) -> None:
     """Write ground-truth mutation manifest JSON."""
     manifest_path = Path(path)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
-        json.dumps(result.build_manifest(fmt=fmt), indent=2, ensure_ascii=False) + "\n",
+        json.dumps(result.build_manifest(fmt=fmt, redact_values=redact_values), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
