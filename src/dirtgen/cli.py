@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from itertools import combinations
 from pathlib import Path
 
 from dirtgen.engine import CHAOS_LABELS, available_corruptors, corrupt_rows, generate
@@ -135,6 +136,28 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _validate_paths(input_path: str | None, output_path: str | None, manifest_path: str | None) -> None:
+    """Reject conflicting paths before writing anything, including file aliases."""
+    paths = []
+    for label, path in (("--in", input_path), ("--out", output_path), ("--manifest", manifest_path)):
+        if path is not None:
+            try:
+                paths.append((label, Path(path).resolve()))
+            except RuntimeError as exc:
+                raise ValueError(f"Cannot resolve {label} path: {path}") from exc
+
+    for (left_label, left), (right_label, right) in combinations(paths, 2):
+        same = left == right
+        if not same:
+            try:
+                same = left.samefile(right)
+            except FileNotFoundError:
+                # New destinations will not have a file identity yet.
+                pass
+        if same:
+            raise ValueError(f"{left_label} and {right_label} refer to the same file: {left}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -150,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     only = [s.strip() for s in args.only.split(",")] if args.only else None
 
     try:
+        _validate_paths(args.input_path, args.output_path, args.manifest)
         if args.input_path:
             headers, clean_rows = read_table(Path(args.input_path))
             result = corrupt_rows(
@@ -169,21 +193,20 @@ def main(argv: list[str] | None = None) -> int:
                 only=only,
                 rate=args.rate,
             )
+        output_format = resolve_output_format(args.output_path, args.fmt)
+        payload = ""
+        if not args.preview or args.output_path:
+            payload = write_output(result, args.output_path, fmt=output_format)
+        if args.manifest:
+            write_manifest(result, args.manifest, fmt=output_format)
     except (OSError, ValueError) as exc:
         print(f"dirtgen: error: {exc}", file=sys.stderr)
         return 2
 
-    output_format = resolve_output_format(args.output_path, args.fmt)
-    if args.manifest:
-        write_manifest(result, args.manifest, fmt=output_format)
-
     if args.preview:
         print(_render_preview(result))
-        if args.output_path:
-            write_output(result, args.output_path, fmt=output_format)
         return 0
 
-    payload = write_output(result, args.output_path, fmt=output_format)
     if args.output_path is None:
         sys.stdout.write(payload)
     else:

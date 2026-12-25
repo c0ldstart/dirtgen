@@ -63,8 +63,8 @@ dirtgen --preset customers --chaos 5 --preview
 |---|---|
 | `00412` | `412` |
 | `2026-04-09` | `09/04/26` |
-| `1500.50` | `?1,500.50` |
-| `Caf�` | `CafAc` |
+| `1500.50` | `₹1,500.50` |
+| `Café` | `CafÃ©` |
 | `Active` | `N/A` |
 
 Dirtgen simulates the annoying data problems that clean test datasets often miss.
@@ -100,6 +100,13 @@ TSV can include a UTF-8 BOM and mixed record endings; JSONL uses UTF-8 without
 a BOM and LF endings. JSONL omits missing trailing fields, preserves empty
 strings, and uses available `_extra_N` keys for extra cells. In Python, pass
 the intended format to `result.build_manifest(fmt="jsonl")` (defaults to CSV).
+
+### File safety
+
+Use different paths for the input, dirty output, and mutation manifest. Dirtgen
+rejects conflicting paths, including aliases to the same existing file, before
+writing anything. File read and write errors are reported with exit code `2`.
+Existing output and manifest files at distinct paths can still be overwritten.
 
 ## Available Options
 
