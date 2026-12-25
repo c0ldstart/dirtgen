@@ -33,6 +33,8 @@ python -m unittest discover -s tests -v
 ```
 
 Ensure all tests pass before submitting a pull request.
+The CI workflow also checks the installed wheel and CLI on Linux and Windows
+across the supported Python versions.
 
 ## Submitting a Pull Request
 

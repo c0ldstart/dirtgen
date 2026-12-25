@@ -47,7 +47,10 @@ class TestFileSafety(unittest.TestCase):
             destination = Path(tmp) / "alias.csv"
             original = b"id,name\n1,Alice\n"
             source.write_bytes(original)
-            os.link(source, destination)
+            try:
+                os.link(source, destination)
+            except PermissionError:
+                self.skipTest("Hard links are not permitted in this environment")
             code, errors = self.run_cli(["--in", str(source), "-o", str(destination)])
             self.assertEqual(code, 2)
             self.assertIn("same file", errors)

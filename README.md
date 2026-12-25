@@ -1,5 +1,7 @@
 # Dirtgen
 
+[![CI](https://github.com/c0ldstart/dirtgen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/c0ldstart/dirtgen/actions/workflows/ci.yml)
+
 ### Generate dirty data. Build better pipelines.
 
 Dirtgen is a lightweight Python CLI that generates realistically messy datasets to test data parsers, cleaning tools, and data pipelines.
@@ -213,6 +215,11 @@ print(result.rows)
 - ML engineers validating datasets
 
 ## Testing
+
+GitHub Actions builds the wheel, installs it, and runs the test suite on
+Linux and Windows with Python 3.10–3.13 on pushes and pull requests to `main`.
+
+Run tests locally after installing the package:
 
 ```bash
 python -m unittest discover -s tests -v
