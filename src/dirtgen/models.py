@@ -43,6 +43,7 @@ class CorruptionResult:
     enabled_corruptors: list[str] = field(default_factory=list)
     add_bom: bool = False
     mixed_line_endings: bool = False
+    column_rules: dict | None = None
 
     def build_manifest(self, *, fmt: str = "csv") -> dict[str, Any]:
         """Describe mutations and file flags for the selected output format."""
@@ -56,10 +57,11 @@ class CorruptionResult:
             counts_by_rule[m.rule] = counts_by_rule.get(m.rule, 0) + 1
         return {
             "tool": "dirtgen",
-            "version": "0.1.0",
+            "version": "0.3.0",
             "seed": self.seed,
             "chaos_level": self.chaos_level,
             "enabled_corruptors": self.enabled_corruptors,
+            "column_rules": self.column_rules,
             "headers": self.headers,
             "clean_row_count": len(self.clean_rows),
             "output_row_count": len(self.rows),

@@ -54,6 +54,7 @@ def corrupt_rows(
     seed: int | None = None,
     only: Iterable[str] | None = None,
     rate: float | None = None,
+    columns: dict | None = None,
 ) -> CorruptionResult:
     """Apply deterministic corruptions to tabular rows and return ground truth."""
     if chaos not in CHAOS_LABELS:
@@ -65,6 +66,29 @@ def corrupt_rows(
     if rate is not None and not 0.0 <= rate <= 1.0:
         raise ValueError("rate must be between 0.0 and 1.0")
     mutation_prob = CELL_MUTATION_RATE[chaos] if rate is None else rate
+    if columns is not None:
+        if not isinstance(columns, dict) or not columns:
+            raise ValueError('profile columns must be a non-empty object')
+        if len(set(headers)) != len(headers):
+            raise ValueError('column profiles require unique column names')
+        for column, rule in columns.items():
+            if column not in headers:
+                raise ValueError(f'Unknown profile column: {column}')
+            if not isinstance(rule, dict) or set(rule) - {'rate', 'only'}:
+                raise ValueError(f'Invalid rules for column {column}')
+            if 'rate' in rule and (isinstance(rule['rate'], bool) or not isinstance(rule['rate'], (int, float)) or not 0 <= rule['rate'] <= 1):
+                raise ValueError(f'Invalid rate for column {column}')
+            if 'only' in rule:
+                names = rule['only']
+                if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+                    raise ValueError(f'Invalid corruptors for column {column}')
+                if any(n not in CELL_CORRUPTORS for n in names):
+                    raise ValueError(f'Unknown or non-cell corruptor for column {column}')
+        # Structural mutations can affect unselected columns and rows.
+        selected_names = set(active_cell) if any('only' not in rule for rule in columns.values()) else set()
+        for rule in columns.values():
+            selected_names.update(rule.get('only', []))
+        enabled = [name for name in ALL_CORRUPTOR_NAMES if name in selected_names]
 
     clean_copy = [list(r) for r in rows]
     mutated_rows: list[list[str]] = []
@@ -73,12 +97,17 @@ def corrupt_rows(
     for row_idx, row in enumerate(clean_copy):
         new_row = list(row)
         for col_idx, original in enumerate(new_row):
-            if not active_cell or not rng.chance(mutation_prob):
+            column_name = headers[col_idx] if col_idx < len(headers) else f"col_{col_idx}"
+            if columns is not None and column_name not in columns:
+                continue
+            rule_config = columns[column_name] if columns is not None else {}
+            column_rate = rule_config.get('rate', mutation_prob)
+            candidates = rule_config.get('only', active_cell)
+            if not candidates or not rng.chance(column_rate):
                 continue
 
-            column_name = headers[col_idx] if col_idx < len(headers) else f"col_{col_idx}"
             # Shuffle candidate corruptors deterministically so the first applicable one fires
-            order = list(active_cell)
+            order = list(candidates)
             rng.shuffle(order)
 
             for name in order:
@@ -103,8 +132,8 @@ def corrupt_rows(
     if "structural" in enabled:
         mutated_rows = structural.apply_structural(headers, mutated_rows, chaos, rng, mutations)
 
-    add_bom = chaos >= 3 and "encoding" in enabled and rng.chance(0.5)
-    mixed_eol = chaos >= 4 and "encoding" in enabled
+    add_bom = columns is None and chaos >= 3 and "encoding" in enabled and rng.chance(0.5)
+    mixed_eol = columns is None and chaos >= 4 and "encoding" in enabled
 
     return CorruptionResult(
         headers=list(headers),
@@ -116,6 +145,7 @@ def corrupt_rows(
         enabled_corruptors=enabled,
         add_bom=add_bom,
         mixed_line_endings=mixed_eol,
+        column_rules=columns,
     )
 
 
@@ -127,6 +157,7 @@ def generate(
     seed: int | None = None,
     only: Iterable[str] | None = None,
     rate: float | None = None,
+    columns: dict | None = None,
 ) -> CorruptionResult:
     """Generate a clean preset dataset and corrupt it deterministically."""
     rng = DeterministicRNG(seed)
@@ -138,4 +169,5 @@ def generate(
         seed=seed,
         only=only,
         rate=rate,
+        columns=columns,
     )

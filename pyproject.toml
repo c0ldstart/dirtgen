@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dirtgen"
-version = "0.1.0"
+version = "0.3.0"
 description = "Generate realistic cursed datasets that look like a client emailed them to you on a Friday at 4:58 PM."
 readme = "README.md"
 license = { text = "MIT" }

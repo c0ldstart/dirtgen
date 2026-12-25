@@ -8,6 +8,7 @@ from itertools import combinations
 from pathlib import Path
 
 from dirtgen.engine import CHAOS_LABELS, available_corruptors, corrupt_rows, generate
+from dirtgen.custom import generate_schema, load_columns
 from dirtgen.io import read_table, resolve_output_format, write_manifest, write_output
 from dirtgen.models import CorruptionResult
 from dirtgen.presets import available_presets
@@ -74,6 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
         dest="input_path",
         help="Path to an existing clean CSV, TSV, or JSONL file to torture.",
     )
+    source.add_argument('--schema', help='JSON schema of column names and sample values.')
+    parser.add_argument('--profile', help='JSON per-column corruption rules.')
     parser.add_argument(
         "--rows",
         type=int,
@@ -136,10 +139,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _validate_paths(input_path: str | None, output_path: str | None, manifest_path: str | None) -> None:
+def _validate_paths(input_path: str | None, output_path: str | None, manifest_path: str | None, schema_path: str | None = None, profile_path: str | None = None) -> None:
     """Reject conflicting paths before writing anything, including file aliases."""
     paths = []
-    for label, path in (("--in", input_path), ("--out", output_path), ("--manifest", manifest_path)):
+    for label, path in (("--in", input_path), ("--out", output_path), ("--manifest", manifest_path), ('--schema', schema_path), ('--profile', profile_path)):
         if path is not None:
             try:
                 paths.append((label, Path(path).resolve()))
@@ -147,6 +150,8 @@ def _validate_paths(input_path: str | None, output_path: str | None, manifest_pa
                 raise ValueError(f"Cannot resolve {label} path: {path}") from exc
 
     for (left_label, left), (right_label, right) in combinations(paths, 2):
+        if left_label not in ('--out', '--manifest') and right_label not in ('--out', '--manifest'):
+            continue
         same = left == right
         if not same:
             try:
@@ -173,9 +178,13 @@ def main(argv: list[str] | None = None) -> int:
     only = [s.strip() for s in args.only.split(",")] if args.only is not None else None
 
     try:
-        _validate_paths(args.input_path, args.output_path, args.manifest)
-        if args.input_path:
-            headers, clean_rows = read_table(Path(args.input_path))
+        _validate_paths(args.input_path, args.output_path, args.manifest, args.schema, args.profile)
+        columns = load_columns(args.profile) if args.profile else None
+        if args.input_path or args.schema:
+            if args.input_path:
+                headers, clean_rows = read_table(Path(args.input_path))
+            else:
+                headers, clean_rows = generate_schema(load_columns(args.schema), args.rows, args.seed)
             result = corrupt_rows(
                 headers,
                 clean_rows,
@@ -183,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
                 seed=args.seed,
                 only=only,
                 rate=args.rate,
+                columns=columns,
             )
         else:
             result = generate(
@@ -192,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                 seed=args.seed,
                 only=only,
                 rate=args.rate,
+                columns=columns,
             )
         output_format = resolve_output_format(args.output_path, args.fmt)
         payload = ""

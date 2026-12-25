@@ -9,7 +9,7 @@ from dirtgen.engine import (
 from dirtgen.models import CorruptionResult, MutationRecord
 from dirtgen.presets import available_presets, generate_preset
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "CHAOS_LABELS",

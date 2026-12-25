@@ -57,6 +57,54 @@ Preview mutations:
 dirtgen --preset customers --chaos 5 --preview
 ```
 
+## Custom schemas and profiles
+
+Create `schema.json` with sample values for each column:
+
+```json
+{"columns": {"id": ["001", "002"], "name": ["Alice", "Priya"]}}
+```
+
+Create `profile.json` to choose which columns to corrupt:
+
+```json
+{"columns": {"name": {"rate": 1.0, "only": ["whitespace"]}}}
+```
+
+```bash
+dirtgen --schema schema.json --profile profile.json --rows 100 --seed 42 -o dirty.csv --manifest report.json
+dirtgen --in clean.csv --profile profile.json --seed 42 -o dirty.csv
+```
+
+Schema values can be non-empty lists of strings, sampled with the seed, or
+automatically generated fields. For example:
+
+```json
+{
+  "columns": {
+    "id": {"type": "id"},
+    "name": {"type": "name"},
+    "email": {"type": "email"},
+    "joined": {"type": "date"},
+    "age": {"type": "integer", "min": 18, "max": 80},
+    "balance": {"type": "decimal"},
+    "active": {"type": "boolean"},
+    "plan": ["free", "pro"]
+  }
+}
+```
+
+Generated dates range from 2020 through 2026, decimal values from 0.00 to
+1000.00, and integer bounds default to 0 and 1000. Generated email addresses
+use `example.com`; fields are generated independently, so a name and email in
+the same row are not linked. `id` starts at 1 and increments per row.
+
+Profiles
+can also be used with built-in presets. Only listed columns are changed; the
+optional `rate` and `only` keys override the global `--rate` and `--only` for
+that column. Structural and file-level encoding changes are disabled when a
+profile is used. The manifest records the column rules.
+
 ## What Does Dirty Data Look Like?
 
 | Clean value | Corrupted value |
@@ -114,6 +162,8 @@ Existing output and manifest files at distinct paths can still be overwritten.
 |---|---|
 | `--preset` | Choose a built-in dataset |
 | `--in` | Import an existing dataset |
+| `--schema` | Generate data from JSON sample values |
+| `--profile` | Apply JSON per-column corruption rules |
 | `--rows` | Number of generated rows |
 | `--chaos` | Corruption level from 1 to 5 |
 | `--seed` | Reproduce a generation run |
