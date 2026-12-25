@@ -170,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {lvl}: {name}")
         return 0
 
-    only = [s.strip() for s in args.only.split(",")] if args.only else None
+    only = [s.strip() for s in args.only.split(",")] if args.only is not None else None
 
     try:
         _validate_paths(args.input_path, args.output_path, args.manifest)

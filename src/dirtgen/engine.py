@@ -32,9 +32,11 @@ def available_corruptors() -> tuple[str, ...]:
 
 
 def _resolve_corruptors(only: Iterable[str] | None) -> list[str]:
-    if not only:
+    if only is None:
         return list(ALL_CORRUPTOR_NAMES)
     selected = [name.strip().lower() for name in only if name.strip()]
+    if not selected:
+        raise ValueError("Select at least one corruptor")
     unknown = [name for name in selected if name not in ALL_CORRUPTOR_NAMES]
     if unknown:
         valid = ", ".join(ALL_CORRUPTOR_NAMES)
@@ -60,7 +62,9 @@ def corrupt_rows(
     enabled = _resolve_corruptors(only)
     active_cell = [name for name in enabled if name in CELL_CORRUPTORS]
     rng = DeterministicRNG(seed)
-    mutation_prob = CELL_MUTATION_RATE[chaos] if rate is None else max(0.0, min(1.0, rate))
+    if rate is not None and not 0.0 <= rate <= 1.0:
+        raise ValueError("rate must be between 0.0 and 1.0")
+    mutation_prob = CELL_MUTATION_RATE[chaos] if rate is None else rate
 
     clean_copy = [list(r) for r in rows]
     mutated_rows: list[list[str]] = []

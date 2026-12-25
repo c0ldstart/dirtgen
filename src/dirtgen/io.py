@@ -15,20 +15,29 @@ def read_table(path: str | Path) -> tuple[list[str], list[list[str]]]:
     """Read a CSV, TSV, or JSONL file into (headers, rows)."""
     file_path = Path(path)
     suffix = file_path.suffix.lower()
+    if suffix not in (".csv", ".tsv", ".jsonl", ".ndjson"):
+        raise ValueError(f"Unsupported input format: {suffix or '(no extension)'}")
 
     if suffix in (".jsonl", ".ndjson"):
         records: list[dict] = []
         headers: list[str] = []
         with file_path.open("r", encoding="utf-8-sig") as f:
-            for line in f:
+            for line_number, line in enumerate(f, 1):
                 line = line.strip()
                 if not line:
                     continue
-                obj = json.loads(line)
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid JSON on line {line_number}: {exc.msg}") from exc
+                if not isinstance(obj, dict):
+                    raise ValueError(f"Expected a JSON object on line {line_number}")
                 records.append(obj)
                 for key in obj:
                     if key not in headers:
                         headers.append(key)
+        if not records:
+            raise ValueError("Input file is empty")
         rows = [["" if rec.get(h) is None else str(rec.get(h)) for h in headers] for rec in records]
         return headers, rows
 
@@ -38,7 +47,7 @@ def read_table(path: str | Path) -> tuple[list[str], list[list[str]]]:
         all_rows = list(reader)
 
     if not all_rows:
-        return [], []
+        raise ValueError("Input file is empty")
     return all_rows[0], all_rows[1:]
 
 
@@ -59,6 +68,8 @@ def render_delimited(result: CorruptionResult, delimiter: str = ",") -> str:
 
 def render_jsonl(result: CorruptionResult) -> str:
     """Serialize CorruptionResult as JSON Lines."""
+    if len(set(result.headers)) != len(result.headers):
+        raise ValueError("Cannot export JSONL with duplicate column names")
     lines: list[str] = []
     headers = result.headers
     reserved = set(headers)
