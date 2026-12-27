@@ -49,6 +49,6 @@ Open an issue with steps to reproduce the problem, expected behavior, actual beh
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE.md).
 
 *Thanks for making Dirtgen better!*
