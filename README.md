@@ -232,7 +232,7 @@ See [CONTRIBUTING](CONTRIBUTING.md)
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE.md).
 
 ---
 
